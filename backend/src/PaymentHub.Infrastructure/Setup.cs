@@ -99,10 +99,20 @@ public class DbInitializer(AppDbContext db, IPaymentGateway gateway, IPasswordHa
 
     private async Task SeedAdminAsync(CancellationToken ct)
     {
-        var email = config["Admin:Email"];
+        var email = config["Admin:Email"]?.Trim().ToLowerInvariant();
         var password = config["Admin:Password"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
-        if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
+        if (string.IsNullOrWhiteSpace(email)) return;
+
+        // An account that already registered with this email is promoted and keeps its own password.
+        if (await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct) is { } existing)
+        {
+            if (existing.Role == UserRole.Admin) return;
+            existing.Role = UserRole.Admin;
+            await db.SaveChangesAsync(ct);
+            log.LogInformation("Promoted existing user {Email} to admin", email);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(password)) return;
 
         var admin = new User { Email = email, FullName = "Admin", Role = UserRole.Admin };
         admin.PasswordHash = hasher.HashPassword(admin, password);
