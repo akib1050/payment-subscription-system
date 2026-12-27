@@ -97,7 +97,7 @@ export function AdminLayout() {
   const { user, signOut } = useAuth()
   return (
     <div className="min-h-screen md:flex">
-      <aside className="flex shrink-0 flex-col bg-slate-900 text-slate-300 md:min-h-screen md:w-56">
+      <aside className="flex shrink-0 flex-col bg-slate-900 text-slate-300 md:sticky md:top-0 md:h-screen md:w-56 md:self-start md:overflow-y-auto">
         <div className="px-5 py-5 text-white"><Logo /></div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
           {ADMIN_NAV.map((item) => (
