@@ -7,8 +7,14 @@ reliable webhook processing, end-to-end idempotency, and an admin revenue dashbo
 
 The full specification is in [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
-**Live demo:** <https://payment-subscription-system.vercel.app> (the API is on a free instance, so the
-first request after a quiet spell can take up to a minute)
+## Live demo
+
+| | |
+|---|---|
+| App (Vercel) | <https://payment-subscription-system.vercel.app> |
+| API (Render) | <https://paymenthub-api.onrender.com> — health check at [`/health`](https://paymenthub-api.onrender.com/health), plans at [`/api/plans`](https://paymenthub-api.onrender.com/api/plans) |
+
+The API is on a free instance, so the first request after a quiet spell can take up to a minute.
 
 ## Screenshots
 
