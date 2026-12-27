@@ -7,6 +7,20 @@ reliable webhook processing, end-to-end idempotency, and an admin revenue dashbo
 
 The full specification is in [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
+**Live demo:** <https://payment-subscription-system.vercel.app> (the API is on a free instance, so the
+first request after a quiet spell can take up to a minute)
+
+## Screenshots
+
+The admin screens below show the demo data set (`Demo:SeedData=true`), not real customers.
+
+| | |
+|---|---|
+| ![Admin dashboard](docs/screenshots/admin-dashboard.jpg) Revenue dashboard | ![Dashboard charts](docs/screenshots/admin-dashboard-charts.jpg) MRR by plan and revenue breakdown |
+| ![Subscribers](docs/screenshots/admin-subscribers.jpg) Subscribers | ![Payments](docs/screenshots/admin-payments.jpg) Payments, failures and refunds |
+| ![Webhooks](docs/screenshots/admin-webhooks.jpg) Webhook inbox with failed and dead-letter events | ![Dashboard, dark theme](docs/screenshots/admin-dashboard-dark.jpg) Dark theme |
+| ![Pricing](docs/screenshots/pricing.jpg) Pricing | |
+
 ## How it avoids double-charging
 
 | Risk | Defence | Where |
