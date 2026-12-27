@@ -1,0 +1,45 @@
+# Render blueprint: the API (Docker) and its PostgreSQL database.
+# Deploy: https://render.com/deploy?repo=https://github.com/akib1050/payment-subscription-system
+# The frontend is deployed separately on Vercel (see README, "Deploying").
+databases:
+  - name: paymenthub-db
+    plan: free
+    region: singapore
+    databaseName: paymenthub
+    user: paymenthub
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: paymenthub-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: paymenthub-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      # Values below are entered in the Render dashboard and never stored in the repo.
+      - key: Admin__Email
+        sync: false
+      - key: Admin__Password
+        sync: false
+      - key: Stripe__SecretKey
+        sync: false
+      - key: Stripe__PublishableKey
+        sync: false
+      - key: Stripe__WebhookSecret
+        sync: false
+      # The Vercel site's origin, e.g. https://payment-subscription-system.vercel.app (no trailing slash)
+      - key: Cors__Origins__0
+        sync: false

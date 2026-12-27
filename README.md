@@ -50,6 +50,24 @@ npm run dev        # http://localhost:5173
 - Test card: `4242 4242 4242 4242`, any future expiry, any CVC. Declined: `4000 0000 0000 0002`. 3-D Secure: `4000 0025 0000 3155`.
 - Without Stripe keys the API still starts; plans are listed but checkout is disabled.
 
+## Deploying
+
+The API and database run on Render (`render.yaml`); the frontend runs on Vercel (`frontend/vercel.json`).
+
+1. **Render** — open <https://render.com/deploy?repo=https://github.com/akib1050/payment-subscription-system>.
+   Enter an admin email and password and your Stripe test keys when prompted; leave `Cors__Origins__0` and
+   `Stripe__WebhookSecret` for steps 3 and 4. Note the service URL, e.g. `https://paymenthub-api.onrender.com`.
+2. **Vercel** — import the repository, set **Root Directory** to `frontend`, and add the environment
+   variable `VITE_API_URL` with the Render URL from step 1. Deploy.
+3. **CORS** — in Render, set `Cors__Origins__0` to the Vercel site's origin (no trailing slash).
+4. **Stripe webhook** — in the Stripe dashboard (test mode) add the endpoint
+   `https://<render-url>/api/webhooks/stripe` for the `customer.subscription.*`, `invoice.*`,
+   `payment_intent.*`, `charge.refunded` and `checkout.session.completed` events, then copy its signing
+   secret into `Stripe__WebhookSecret` in Render.
+
+On Render's free plan the API sleeps when idle, so the first request after a pause is slow, and the
+webhook worker only runs while the service is awake (Stripe retries deliveries that time out).
+
 ## Tests
 
 ```bash

@@ -22,13 +22,16 @@ type Options = {
   query?: Record<string, string | number | undefined | null>
 }
 
+// Empty in development (Vite proxies /api). In production it is the API's origin, e.g. https://paymenthub-api.onrender.com
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+
 function buildUrl(path: string, query?: Options['query']) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
   }
   const qs = params.toString()
-  return `/api${path}${qs ? `?${qs}` : ''}`
+  return `${API_ORIGIN}/api${path}${qs ? `?${qs}` : ''}`
 }
 
 async function send(path: string, { method = 'GET', body, idempotencyKey, query }: Options = {}) {

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using PaymentHub.Application;
 using PaymentHub.Domain;
 
@@ -15,7 +16,7 @@ public static class Setup
         services.Configure<StripeOptions>(config.GetSection(StripeOptions.Section));
         services.Configure<BillingOptions>(config.GetSection(BillingOptions.Section));
 
-        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(config.GetConnectionString("Default")));
+        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(ResolveConnectionString(config)));
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
         services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
@@ -32,6 +33,27 @@ public static class Setup
         services.AddHostedService<WebhookWorker>();
         services.AddHostedService<IdempotencyCleanupWorker>();
         return services;
+    }
+
+    /// <summary>
+    /// Hosts such as Render hand out the database as a DATABASE_URL (postgresql://user:pass@host:port/db),
+    /// which Npgsql does not accept. When it is set it wins over ConnectionStrings:Default.
+    /// </summary>
+    public static string? ResolveConnectionString(IConfiguration config)
+    {
+        var url = config["DATABASE_URL"];
+        if (string.IsNullOrWhiteSpace(url)) return config.GetConnectionString("Default");
+
+        var uri = new Uri(url);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        return new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+        }.ConnectionString;
     }
 }
 
