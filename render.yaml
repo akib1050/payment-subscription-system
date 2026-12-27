@@ -40,6 +40,9 @@ services:
         sync: false
       - key: Stripe__WebhookSecret
         sync: false
+      # Fills the admin screens with made-up customers and payments (see DemoSeeder.cs). Remove for real use.
+      - key: Demo__SeedData
+        value: "true"
       # The Vercel site's origin (no trailing slash)
       - key: Cors__Origins__0
         value: https://payment-subscription-system.vercel.app

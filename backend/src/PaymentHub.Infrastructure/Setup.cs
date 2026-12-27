@@ -29,6 +29,7 @@ public static class Setup
         services.AddScoped<AdminService>();
         services.AddScoped<MetricsService>();
         services.AddScoped<DbInitializer>();
+        services.AddScoped<DemoSeeder>();
 
         services.AddHostedService<WebhookWorker>();
         services.AddHostedService<IdempotencyCleanupWorker>();
@@ -58,7 +59,7 @@ public static class Setup
 }
 
 /// <summary>Applies migrations, seeds the plan catalog and admin user, and syncs prices to Stripe.</summary>
-public class DbInitializer(AppDbContext db, IPaymentGateway gateway, IPasswordHasher<User> hasher, IConfiguration config, ILogger<DbInitializer> log)
+public class DbInitializer(AppDbContext db, IPaymentGateway gateway, IPasswordHasher<User> hasher, IConfiguration config, DemoSeeder demo, ILogger<DbInitializer> log)
 {
     private static readonly (string Key, string Name, string Description, long Monthly, long Yearly, string[] Features)[] Catalog =
     [
@@ -76,6 +77,7 @@ public class DbInitializer(AppDbContext db, IPaymentGateway gateway, IPasswordHa
         await SeedPlansAsync(ct);
         await SeedAdminAsync(ct);
         await SyncCatalogAsync(ct);
+        if (string.Equals(config["Demo:SeedData"], "true", StringComparison.OrdinalIgnoreCase)) await demo.SeedAsync(ct);
     }
 
     private async Task SeedPlansAsync(CancellationToken ct)
