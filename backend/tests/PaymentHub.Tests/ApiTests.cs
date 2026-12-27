@@ -230,6 +230,30 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/subscriptions/me")).StatusCode);
     }
 
+    [Fact]
+    public async Task A_role_change_applies_to_tokens_issued_before_it()
+    {
+        var client = await factory.SignedInClientAsync();
+        var userId = (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/admin/metrics")).StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+
+        user.Role = UserRole.Admin;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/admin/metrics")).StatusCode);
+
+        user.Role = UserRole.Customer;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/admin/metrics")).StatusCode);
+
+        db.Users.Remove(user);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/subscriptions/me")).StatusCode);
+    }
+
     private Task<HttpResponseMessage> PostWebhookAsync(string payload, string signature)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/webhooks/stripe") { Content = new StringContent(payload, Encoding.UTF8, "application/json") };

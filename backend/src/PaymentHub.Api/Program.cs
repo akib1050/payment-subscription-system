@@ -1,8 +1,12 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PaymentHub.Api.Infrastructure;
+using PaymentHub.Application;
+using PaymentHub.Domain;
 using PaymentHub.Infrastructure;
 using Serilog;
 using Serilog.Context;
@@ -38,6 +42,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
         NameClaimType = "sub",
         RoleClaimType = "role",
+    };
+    // The role is read from the database on every request, so a promotion, demotion or deleted
+    // account takes effect immediately instead of when the token expires.
+    o.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var identity = context.Principal?.Identity as ClaimsIdentity;
+            if (identity is null || !Guid.TryParse(identity.FindFirst("sub")?.Value, out var userId))
+            {
+                context.Fail("The token has no valid subject.");
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices.GetRequiredService<IAppDbContext>();
+            var role = await db.Users.Where(u => u.Id == userId).Select(u => (UserRole?)u.Role)
+                .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+            if (role is null)
+            {
+                context.Fail("The account no longer exists.");
+                return;
+            }
+
+            foreach (var claim in identity.FindAll("role").ToList()) identity.RemoveClaim(claim);
+            identity.AddClaim(new Claim("role", role.Value.ToString()));
+        },
     };
 });
 builder.Services.AddAuthorization();
