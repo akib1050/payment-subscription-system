@@ -40,6 +40,6 @@ services:
         sync: false
       - key: Stripe__WebhookSecret
         sync: false
-      # The Vercel site's origin, e.g. https://payment-subscription-system.vercel.app (no trailing slash)
+      # The Vercel site's origin (no trailing slash)
       - key: Cors__Origins__0
-        sync: false
+        value: https://payment-subscription-system.vercel.app

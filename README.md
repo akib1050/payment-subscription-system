@@ -55,11 +55,11 @@ npm run dev        # http://localhost:5173
 The API and database run on Render (`render.yaml`); the frontend runs on Vercel (`frontend/vercel.json`).
 
 1. **Render** — open <https://render.com/deploy?repo=https://github.com/akib1050/payment-subscription-system>.
-   Enter an admin email and password and your Stripe test keys when prompted; leave `Cors__Origins__0` and
-   `Stripe__WebhookSecret` for steps 3 and 4. Note the service URL, e.g. `https://paymenthub-api.onrender.com`.
+   Enter an admin email and password and your Stripe test keys when prompted; leave
+   `Stripe__WebhookSecret` for step 4. Note the service URL, e.g. `https://paymenthub-api.onrender.com`.
 2. **Vercel** — import the repository, set **Root Directory** to `frontend`, and add the environment
    variable `VITE_API_URL` with the Render URL from step 1. Deploy.
-3. **CORS** — in Render, set `Cors__Origins__0` to the Vercel site's origin (no trailing slash).
+3. **CORS** — set `Cors__Origins__0` in `render.yaml` to the Vercel site's origin (no trailing slash).
 4. **Stripe webhook** — in the Stripe dashboard (test mode) add the endpoint
    `https://<render-url>/api/webhooks/stripe` for the `customer.subscription.*`, `invoice.*`,
    `payment_intent.*`, `charge.refunded` and `checkout.session.completed` events, then copy its signing
