@@ -1,0 +1,39 @@
+# `docker compose up -d db`  -> just PostgreSQL, for running the API from your IDE / `dotnet run`
+# `docker compose up --build` -> PostgreSQL + API (API on http://localhost:5208)
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: paymenthub
+      POSTGRES_USER: paymenthub
+      POSTGRES_PASSWORD: paymenthub
+    ports:
+      - "5433:5432"   # 5433 on the host so it does not clash with a local PostgreSQL
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paymenthub -d paymenthub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Host=db;Port=5432;Database=paymenthub;Username=paymenthub;Password=paymenthub
+      # Test-mode keys, read from a .env file next to this one (see .env.example).
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+    ports:
+      - "5208:8080"
+
+volumes:
+  pgdata:

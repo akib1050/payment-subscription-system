@@ -1,0 +1,72 @@
+# PaymentHub — Payment & Subscription Management System
+
+A subscription billing system built on Stripe: checkout, plan changes, cancellations, payment history,
+reliable webhook processing, end-to-end idempotency, and an admin revenue dashboard.
+
+**Stack:** ASP.NET Core 10 · React 19 + TypeScript · PostgreSQL · Stripe (test mode)
+
+The full specification is in [PROJECT_SPEC.md](PROJECT_SPEC.md).
+
+## How it avoids double-charging
+
+| Risk | Defence | Where |
+|---|---|---|
+| Client retries a request (double-click, timeout) | `Idempotency-Key` header; the first response is stored and replayed. A unique index on `(scope, key)` makes concurrent duplicates execute once. | `IdempotentAttribute.cs` |
+| Our call to Stripe is retried | Every mutating Stripe call carries a key derived from the client's key, so Stripe replays instead of repeating. | `SubscriptionService.cs`, `StripePaymentGateway.cs` |
+| Stripe delivers a webhook twice | Inbox table with a unique index on the Stripe event id. | `Webhooks.cs` (`WebhookInbox`) |
+| Webhooks arrive out of order | Handlers use the event only to learn *which* object changed, then re-read its current state from Stripe and upsert. | `BillingSync.cs` |
+| A handler fails | Retry with exponential backoff, dead-letter after N attempts, manual replay from the admin UI. | `Webhooks.cs` (`WebhookProcessor`) |
+| Two workers pick up the same event | Atomic claim via a conditional `UPDATE`. | `WebhookProcessor.ProcessAsync` |
+
+## Running it
+
+Prerequisites: .NET 10 SDK, Node 20+, Docker, a Stripe account (test mode), and the
+[Stripe CLI](https://docs.stripe.com/stripe-cli) for forwarding webhooks.
+
+```bash
+# 1. Database
+docker compose up -d db
+
+# 2. Stripe test keys (stored outside the repo by user-secrets)
+cd backend/src/PaymentHub.Api
+dotnet user-secrets init
+dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."
+dotnet user-secrets set "Stripe:PublishableKey" "pk_test_..."
+
+# 3. Forward webhooks; copy the whsec_... it prints
+stripe listen --forward-to localhost:5208/api/webhooks/stripe
+dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."
+
+# 4. API  (applies migrations, seeds plans + admin, creates the products/prices in Stripe)
+dotnet run
+
+# 5. Frontend, in another terminal
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+- Admin sign-in (development only): `admin@paymenthub.local` / `Admin123!`
+- Test card: `4242 4242 4242 4242`, any future expiry, any CVC. Declined: `4000 0000 0000 0002`. 3-D Secure: `4000 0025 0000 3155`.
+- Without Stripe keys the API still starts; plans are listed but checkout is disabled.
+
+## Tests
+
+```bash
+dotnet test
+```
+
+The suite runs against SQLite and an in-memory fake of the payment gateway, so it needs neither Docker
+nor Stripe. It covers duplicate and out-of-order webhooks, retry/dead-letter/replay, idempotent replay,
+key conflicts, concurrent requests with one key, and the subscription and metrics rules.
+
+## Layout
+
+```
+backend/src/PaymentHub.Domain          entities and enums
+backend/src/PaymentHub.Application     use cases, IPaymentGateway, webhook inbox/processor, metrics
+backend/src/PaymentHub.Infrastructure  EF Core + PostgreSQL, Stripe gateway, background workers
+backend/src/PaymentHub.Api             controllers, JWT auth, idempotency filter
+backend/tests/PaymentHub.Tests         unit + API tests
+frontend/                              React app: pricing, checkout, account, admin
+```
